@@ -1,0 +1,156 @@
+# PI-WON: Flood Risk Prediction and Assessment
+
+This repository contains the study document, revised pixel-level Excel dataset, and two Jupyter notebooks for the **Physics-Informed Weighted Overlay Network (PI-WON)** flood-susceptibility workflow for the Sholinganallur study area (Jappier Nagar and TNHB Phase 3, Chennai, Tamil Nadu, India).
+
+## Project contents
+
+| File | Purpose |
+|---|---|
+| `Flood_Risk_PIWON_final_Corrections.docx` | Study manuscript: study area, DGPS/GIS utility mapping context, seven flood-susceptibility indicators, PI-WON method, results, ablation/physics discussion, and 2035 land-use projection. |
+| `REVISED_PIWON_Excel_Tables.xlsx` | Revised pixel-level dataset and summary tables. This is the supplied revised data workbook. |
+| `PIWON_pipeline.ipynb` | Main Python workflow: indicator preparation/reclassification, D8 flow accumulation, CNN with channel attention, composite loss, FSI, four-class risk map, tables and plots. |
+| `PIWON_results_discussion.ipynb` | Additional results/visualisation cells. It depends on variables created by the pipeline notebook and is intended to run after it in the same Python session. |
+
+## Study and method at a glance
+
+The study uses seven indicators:
+
+1. Elevation
+2. Slope
+3. Rainfall
+4. Drainage density
+5. Land use/land cover (LULC)
+6. Distance to roads
+7. Distance to sewer network
+
+Indicator layers are reclassified to a common 1–4 risk-rank scale. The PI-WON CNN uses two convolutional blocks and a channel-attention module to estimate pixel-wise indicator weights. A softmax across the seven indicators makes the weights sum to one at each pixel. The weighted ranks form the Flood Susceptibility Index (FSI).
+
+The training objective in the notebook combines:
+- **Data-fidelity loss** — keeps the FSI close to the indicator-based baseline.
+- **Physics-consistency loss** — compares normalized FSI with DEM-derived normalized flow accumulation.
+- **Spatial-smoothness loss** — penalizes abrupt differences between adjacent pixels.
+
+The revised workbook reports four risk classes: Low, Moderate, High and Very High.
+
+## Revised workbook contents
+
+`REVISED_PIWON_Excel_Tables.xlsx` contains five worksheets:
+
+| Worksheet | Contents |
+|---|---|
+| `Pixel_Master_Revised` | 14,400 pixel records (120 × 120), coordinates, seven indicator attributes, reclassified indicator ranks, flow accumulation, FSI, risk class and risk rank. |
+| `Risk_Zone_Summary_Revised` | Pixel counts, area and percentage for the four risk classes. |
+| `PIWON_Weights_Revised` | Mean, minimum and maximum learned weights, conventional baseline weights, and weight differences for each indicator. |
+| `Training_Loss_Revised` | Training loss values for 31 epochs: data, physics, smoothness and total loss. |
+| `Data_Consistency_Summary` | Provenance and range notes for the supplied indicator fields and training record. |
+
+### Risk-zone summary in the revised workbook
+
+| Risk class | Pixels | Area (km²) | Area (%) |
+|---|---:|---:|---:|
+| Low | 1,003 | 0.0557 | 6.97 |
+| Moderate | 6,642 | 0.3690 | 46.12 |
+| High | 6,641 | 0.3690 | 46.12 |
+| Very High | 114 | 0.0063 | 0.79 |
+
+The workbook's study-area conversion uses **0.8001 km²**. Small differences from rounded totals can occur.
+
+## Software requirements
+
+The notebooks use Python 3 (the supplied notebook metadata records Python 3.10) and these packages:
+
+- `numpy`
+- `pandas`
+- `matplotlib`
+- `scipy`
+- `torch` (PyTorch)
+- `openpyxl` (for Excel workbook reading/writing, if needed)
+
+Install the dependencies in a terminal or notebook environment:
+
+```bash
+python -m pip install numpy pandas matplotlib scipy torch openpyxl jupyter
+```
+
+For PyTorch, use the installation command appropriate for your operating system and CPU/CUDA configuration from the official PyTorch installation selector.
+
+## How to run the notebooks
+
+### Option A — Google Colab
+
+1. Upload `PIWON_pipeline.ipynb` to Google Colab.
+2. Select a Python 3 runtime. A GPU is optional; the code selects CUDA when available and otherwise uses CPU.
+3. Run the pipeline notebook from the first code cell to the last.
+4. The pipeline creates a `piwon_outputs/` directory containing tables and graph images. It also creates `piwon_outputs.zip` in the current working directory.
+5. In the **same Colab runtime/session**, open or copy the code cells from `PIWON_results_discussion.ipynb` and run them after the pipeline. The results notebook reuses variables created by the pipeline.
+
+### Option B — Local Jupyter
+
+1. Place both notebooks in the same working directory.
+2. Install the dependencies listed above.
+3. Start Jupyter:
+
+   ```bash
+   jupyter lab
+   ```
+
+4. Open and run `PIWON_pipeline.ipynb` from top to bottom.
+5. Run the code cells in `PIWON_results_discussion.ipynb` in the same kernel/session. Do not restart the kernel between notebooks, because the second notebook expects variables from the first.
+
+## Outputs generated by the notebooks
+
+The pipeline notebook writes the following under `piwon_outputs/`:
+
+```text
+piwon_outputs/
+├── graphs/
+│   ├── Graph1_indicator_distribution.png
+│   ├── Graph2_reclassified_layers.png
+│   ├── Graph3_learned_weight_maps.png
+│   ├── Graph4_weight_comparison.png
+│   ├── Graph5_FSI_raster.png
+│   ├── Graph6_risk_zone_map.png
+│   ├── Graph7_area_percentage.png
+│   └── Graph8_loss_convergence.png
+└── tables/
+    ├── Table1_pixel_master.csv
+    ├── Table2_weight_comparison.csv
+    ├── Table3_risk_zone_summary.csv
+    ├── Table4_training_loss.csv
+    └── PIWON_all_tables.xlsx
+```
+
+The results/discussion notebook adds further figures and tables, including utility-network visualisation, PI-WON versus conventional overlay comparison, physics-consistency validation, loss behaviour, and very-high-risk-zone characteristics. The exact generated files depend on which cells are run successfully.
+
+## Important data provenance and reproducibility notes
+
+**Read this section before interpreting the notebook outputs as final study results.** The supplied files contain a mixture of revised data and illustrative code. The README records those distinctions rather than assuming every notebook output is a direct reproduction of the revised Excel workbook.
+
+1. **The main pipeline currently generates synthetic layers.** In the pipeline notebook, `generate_synthetic_layers()` creates smooth artificial elevation, slope, rainfall, drainage-density and LULC fields; it also creates artificial road and sewer masks. The notebook comments explicitly say to replace this function with real raster loaders. The current notebook does not load `REVISED_PIWON_Excel_Tables.xlsx` as its input.
+2. **The revised workbook has mixed data provenance.** Its `Data_Consistency_Summary` identifies elevation and slope as derived from real SRTM data, rainfall as real PERSIANN-CCS data, and flow accumulation as derived from a real DEM. It labels drainage density, distance to road and distance to sewer as synthetic placeholders. Treat those fields accordingly.
+3. **Training-epoch counts differ.** The pipeline notebook sets `EPOCHS = 300`, while the revised workbook contains 31 training-epoch records and explicitly says not to report a different epoch count for those supplied results. Do not describe the workbook's training record as a 300-epoch run.
+4. **Risk-class thresholds in the notebook are prescribed.** The notebook's `TARGET_PCT` values are chosen to reproduce target class proportions; its comments recommend replacing them with thresholds calculated from the actual FSI raster (for example, a documented natural-breaks or quantile method) when using real inputs.
+5. **Conventional weights are illustrative in the notebook.** The pipeline labels its fixed comparison weights as illustrative literature-derived weights and says to replace them with the actual AHP/expert weights used in the study, if applicable.
+6. **Utility mapping in the discussion notebook is illustrative.** Its utility plot uses generated network masks as stand-ins and its comments instruct the user to replace them with DGPS-mapped water/sewer line data and actual survey totals.
+7. **The physics term is a soft constraint, not proof of hydrological validation.** The manuscript reports only a marginal change in correlation with normalized flow accumulation (approximately 0.09 without the physics term to 0.093 with it) and describes the physical improvement as modest. Interpret this result cautiously.
+8. **The future LULC projection has a stated validation limitation.** The manuscript says no independent validation was performed because a second geometry-complete historical LULC raster was unavailable.
+
+For a fully reproducible analysis, connect the revised workbook and documented GIS/raster sources to the code, replace placeholder layers with validated geospatial inputs, document all preprocessing and class thresholds, and record the actual training configuration used to create the reported workbook.
+
+## Suggested workflow for a reproducible real-data run
+
+1. Confirm the coordinate reference system, grid extent, pixel size and alignment for every raster.
+2. Load the validated elevation/DEM, slope, rainfall, drainage-density, LULC, road-distance and sewer-distance layers.
+3. Confirm that all seven layers have identical dimensions, georeferencing and no-data handling.
+4. Replace the synthetic layer and network-mask generation in the pipeline with those aligned real layers.
+5. Recompute D8 flow direction/accumulation from the validated DEM and inspect the resulting flow paths.
+6. Document the reclassification direction and thresholds for each indicator. In particular, confirm which end of each indicator represents greater flood susceptibility.
+7. Set and record the training epochs, random seeds, learning rate and loss coefficients used for the final run.
+8. Select and document a defensible FSI classification method; do not retain target percentages merely to force a desired class distribution.
+9. Replace illustrative conventional weights and utility masks/totals with the actual baseline and DGPS/GIS survey data.
+10. Export the resulting tables, maps, metrics and software/configuration details together so the analysis can be independently checked.
+
+## Citation / attribution
+
+The project description and method summary in this README are based on the supplied manuscript, `Flood_Risk_PIWON_final_Corrections.docx`, the supplied revised workbook, `REVISED_PIWON_Excel_Tables.xlsx`, and the two supplied notebooks. Consult those files for the full study narrative, tabular values, implementation details and figure interpretations.
+
